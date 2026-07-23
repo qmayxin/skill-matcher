@@ -1,0 +1,22 @@
+[
+  {"id":"en-positive-01","language":"en","query":"Find an Agent Skill that can turn an interview transcript into a short video.","should_trigger":true},
+  {"id":"en-positive-02","language":"en","query":"What skills are already installed for PDF editing in this workspace?","should_trigger":true},
+  {"id":"en-positive-03","language":"en","query":"Deep-search GitHub for low-star SKILL.md workflows that verify news sources.","should_trigger":true},
+  {"id":"en-positive-04","language":"en","query":"Is this Claude Code skill safe and compatible with Codex before I install it?","should_trigger":true},
+  {"id":"en-positive-05","language":"en","query":"Migrate this agent skill to Cursor at project scope and give me a rollback plan.","should_trigger":true},
+  {"id":"zh-positive-01","language":"zh-CN","query":"帮我找一个能制作采访视频的 Agent Skill。","should_trigger":true},
+  {"id":"zh-positive-02","language":"zh-CN","query":"盘点当前项目和本机已经安装的 PDF 技能。","should_trigger":true},
+  {"id":"zh-positive-03","language":"zh-CN","query":"完整深挖 GitHub 上低星、新建和个人作者发布的视频技能。","should_trigger":true},
+  {"id":"zh-positive-04","language":"zh-CN","query":"安装前检查这个 Claude Skill 能不能在 Codex 使用，权限是否安全。","should_trigger":true},
+  {"id":"zh-positive-05","language":"zh-CN","query":"把这个 Skill 迁移到 Cursor 项目目录，并说明怎么回滚。","should_trigger":true},
+  {"id":"en-negative-01","language":"en","query":"Edit this interview video and export an MP4 now.","should_trigger":false},
+  {"id":"en-negative-02","language":"en","query":"Write a Python function that merges two dictionaries.","should_trigger":false},
+  {"id":"en-negative-03","language":"en","query":"Summarize the SKILL.md file I attached without finding alternatives.","should_trigger":false},
+  {"id":"en-negative-04","language":"en","query":"Create a GitHub repository for my existing application.","should_trigger":false},
+  {"id":"en-negative-05","language":"en","query":"Explain what an AI agent is to a beginner.","should_trigger":false},
+  {"id":"zh-negative-01","language":"zh-CN","query":"直接把这个采访素材剪辑成一分钟视频。","should_trigger":false},
+  {"id":"zh-negative-02","language":"zh-CN","query":"写一个合并两个字典的 Python 函数。","should_trigger":false},
+  {"id":"zh-negative-03","language":"zh-CN","query":"只总结我上传的 SKILL.md，不需要找其他技能。","should_trigger":false},
+  {"id":"zh-negative-04","language":"zh-CN","query":"给现有应用创建一个 GitHub 仓库。","should_trigger":false},
+  {"id":"zh-negative-05","language":"zh-CN","query":"向初学者解释什么是 AI Agent。","should_trigger":false}
+]

@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible discovery, verification, installation, or compatibility problem.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials, private repository names, and confidential paths before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: 0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [local, standard, deep, audit, unknown]
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Agent host and operating system
+      placeholder: Codex on macOS 15
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Redacted prompt
+      description: Include enough of the original request to reproduce the behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted logs or evidence
+      render: shell
