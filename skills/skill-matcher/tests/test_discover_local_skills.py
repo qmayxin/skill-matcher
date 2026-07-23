@@ -72,7 +72,9 @@ class DiscoverLocalSkillsTests(unittest.TestCase):
 
             self.assertEqual(inventory["skills"][0]["hosts"], ["Unmapped"])
             self.assertEqual(inventory["skills"][0]["scope"], "unknown")
-            self.assertIn(".mystery-agent/skills", inventory["roots"][0]["path"])
+            discovered_root = Path(inventory["roots"][0]["path"])
+            self.assertEqual(discovered_root.name, "skills")
+            self.assertEqual(discovered_root.parent.name, ".mystery-agent")
 
     def test_maps_workspace_github_skills(self):
         with tempfile.TemporaryDirectory() as tmp:
