@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Matcher"
+  short_description: "Find and verify Agent Skills across hosts"
+  default_prompt: "Use $skill-matcher to find and verify compatible Agent Skills for my task, then explain the evidence and remaining risks."

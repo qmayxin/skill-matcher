@@ -1,0 +1,40 @@
+name: Source or host request
+description: Propose a registry, repository, marketplace, or Agent host for evidence-based support.
+title: "[Source]: "
+labels: ["source-request"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Source or host name
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Primary documentation or repository URL
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options: [Registry, Official catalog, Community catalog, GitHub repository, Agent host, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Why it belongs
+      description: Include ownership, update, license, installation, or compatibility evidence.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Submission checks
+      options:
+        - label: I did not include a token, private repository content, or confidential path.
+          required: true
+        - label: I distinguished verified facts from assumptions.
+          required: true

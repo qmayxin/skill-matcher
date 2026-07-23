@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/qmayxin/skill-matcher/security/advisories/new
+    about: Report vulnerabilities privately.
+  - name: Usage questions
+    url: https://github.com/qmayxin/skill-matcher/discussions
+    about: Ask questions after Discussions is enabled.
