@@ -57,12 +57,14 @@ python3 "<skill-matcher-root>/scripts/discover_local_skills.py" \
   --workspace "$PWD" --roots-only --format markdown
 ```
 
-再用任务关键词筛选候选，`--query` 可重复：
+再用自然语言任务或关键词筛选候选，`--query` 可重复：
 
 ```bash
 python3 "<skill-matcher-root>/scripts/discover_local_skills.py" --workspace "$PWD" \
-  --query "中文关键词" --query "english keyword" --format markdown
+  --query "创作短视频、短剧、旅行 vlog、采访视频和混剪视频" --format markdown
 ```
+
+脚本会拆分复合请求，扩展已登记的中英同义概念，按词法相关性排序，并为每项输出分数和命中理由。只出现在“不支持/不覆盖”等否定语境中的词不计为正向命中，并单独记录。该分数用于缩小本机候选范围，不等于最终能力评分；没有命中时继续补充具体的中英文 `--query`，不得把词表未覆盖误写成“没有技能”。
 
 不要在技能很多时把未过滤的完整清单加载进上下文。有多个相关项目时，为每个项目重复传入 `--workspace`。需要机器可读结果时使用 `--format json`。
 
@@ -91,7 +93,7 @@ python3 "<skill-matcher-root>/scripts/discover_local_skills.py" --workspace "$PW
 
 先建立当前模式的来源台账，再按 [search-strategy.md](references/search-strategy.md) 执行。`standard` 至少分别执行 GitHub 仓库搜索与代码搜索（Repository Search 与 Code Search）；`deep` 按 [github-long-tail-search.md](references/github-long-tail-search.md) 完成全部 GitHub 长尾检索。不得按 Stars 设准入门槛。来源终态使用 `COMPLETED`、`BLOCKED` 或 `NOT_IN_MODE`，含义见模式策略。搜索结果页只用于发现候选，最终证据必须来自仓库中的 SKILL.md、README、manifest、release、官方文档或注册表原始详情页。
 
-进入 GitHub 检索时，先运行 `<skill-matcher-root>/scripts/github_api_search.py auth`，启用认证 GitHub API 增强方案。该入口按 `GH_TOKEN`、`GITHUB_TOKEN`、GitHub CLI 钥匙串的顺序解析认证；只有用户明确提供 `--token-file <path>` 时才读取凭证文件。认证成功后用 Repository Search 发现仓库、目录树 API 枚举 Skill 文件、Code Search 补漏。不得读取、回显、记录或把 Token 写入命令参数；分页、限流、瞬时错误重试和截断目录树回退必须由该脚本执行，不能把失败记为零结果。
+进入 GitHub 检索时，先运行 `<skill-matcher-root>/scripts/github_api_search.py auth`，启用认证 GitHub API 增强方案。该入口按 `GH_TOKEN`、`GITHUB_TOKEN`、GitHub CLI 钥匙串的顺序解析认证；只有用户明确提供 `--token-file <path>` 时才读取凭证文件。认证成功后用 Repository Search 发现仓库、目录树 API 枚举 Skill 文件、Code Search 补漏。搜索默认输出保留覆盖统计和取证字段的紧凑结果；只有需要在模型上下文外留存原始响应时才显式使用 `--format full`。不得读取、回显、记录或把 Token 写入命令参数；分页、限流、瞬时错误重试和截断目录树回退必须由该脚本执行，不能把失败记为零结果。
 
 ### 4. 建立候选证据卡
 

@@ -132,6 +132,8 @@ python3 "<skill-matcher-root>/scripts/github_api_search.py" repo-search \
   '<能力词> agent skill is:public'
 ```
 
+默认 `compact` 格式保留查询、入口、总数、分页数、唯一结果数、窗口耗尽状态，以及候选的名称、URL、描述、Stars、许可证、更新时间等取证字段，同时删除 GitHub 重复嵌套对象。只有需要把原始响应保存到模型上下文之外时才使用 `--format full`；不得把 full 结果直接加载进会话上下文。
+
 **第二段：目录树 API 批量枚举。**
 
 对仓库搜索得到的唯一候选，使用一般 REST `core` 额度读取仓库元数据、默认分支和递归目录树；枚举 `SKILL.md`、`skill.md`、隐藏 Skills 路径、manifest、脚本、测试和许可证。这一步能把大量工作从每分钟额度较低的 Code Search 迁移到一般 REST 桶。
@@ -150,6 +152,8 @@ python3 "<skill-matcher-root>/scripts/github_api_search.py" tree <owner>/<repo>
 python3 "<skill-matcher-root>/scripts/github_api_search.py" code-search \
   '<实现指纹> filename:SKILL.md'
 ```
+
+Code Search 同样默认输出紧凑的路径、URL、提交 SHA 和仓库标识。`--format full` 是显式取证归档入口，不是日常搜索默认值。
 
 Code Search API 与网页现代 Code Search 的索引和语法可能不同。高价值查询必须保留网页入口复核；两边结果合并去重，任一入口空结果都不能单独证明不存在。
 

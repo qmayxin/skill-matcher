@@ -105,7 +105,7 @@ class RunEvalsTests(unittest.TestCase):
         )
 
         self.assertGreaterEqual(report["trigger_cases"], 20)
-        self.assertGreaterEqual(report["behavior_cases"], 12)
+        self.assertGreaterEqual(report["behavior_cases"], 14)
         self.assertGreaterEqual(report["security_cases"], 2)
 
     def test_score_file_emits_machine_readable_report(self):

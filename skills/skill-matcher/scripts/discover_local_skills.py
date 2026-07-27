@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Iterable
@@ -74,6 +76,102 @@ SKIP_HOME_DIRS = {
     "Pictures",
     "Public",
 }
+
+QUERY_ALIAS_GROUPS = {
+    "video": ("视频", "影片", "短片", "video"),
+    "short-video": (
+        "短视频",
+        "short video",
+        "short-form video",
+        "short form video",
+        "shorts",
+        "reels",
+    ),
+    "short-drama": ("短剧", "short drama", "micro drama", "vertical drama"),
+    "film-tv": ("影视剧", "电影", "电视剧", "film", "movie", "tv series", "television drama"),
+    "music-video": ("mv", "音乐视频", "music video"),
+    "advertising-video": ("广告片", "广告视频", "commercial", "advertising video", "ad video"),
+    "promo-video": (
+        "宣传片",
+        "宣传视频",
+        "promotional video",
+        "promo video",
+        "brand video",
+    ),
+    "vlog": ("vlog", "video blog"),
+    "travel": ("旅行", "旅游", "travel"),
+    "podcast": ("播客", "podcast"),
+    "interview": ("对谈", "采访", "访谈", "interview", "talking head", "talking-head"),
+    "narrative-film": ("故事片", "narrative film", "fiction film"),
+    "history-story": ("历史剧", "历史故事", "historical drama", "historical story", "history"),
+    "animation": ("动画片", "动画", "animation", "animated video"),
+    "children": ("儿童片", "儿童", "少儿", "children", "child", "kids"),
+    "screenplay": ("剧本", "脚本", "script", "screenplay"),
+    "poetry": ("诗词", "诗歌", "poetry", "poem"),
+    "emotion": ("情感", "情绪", "emotion", "emotional"),
+    "philosophy": ("哲理", "哲学", "philosophy", "philosophical"),
+    "montage": ("混剪", "蒙太奇", "montage", "mashup"),
+    "storyboard": ("分镜", "storyboard"),
+}
+
+QUERY_SPLIT_RE = re.compile(r"[\s,，、。.!！?？;；:：/|()（）\[\]{}]+")
+LATIN_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9+._-]*", re.IGNORECASE)
+CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]+")
+LEADING_INTENT_TERMS = (
+    "请帮我",
+    "帮我",
+    "我想要",
+    "有没有",
+    "寻找",
+    "查找",
+    "搜索",
+    "创作",
+    "制作",
+    "生成",
+    "需要",
+    "关于",
+    "用于",
+)
+LATIN_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "for",
+    "find",
+    "i",
+    "me",
+    "need",
+    "of",
+    "or",
+    "please",
+    "skill",
+    "skills",
+    "the",
+    "to",
+    "with",
+}
+NEGATION_CUES = (
+    "不支持",
+    "不适用",
+    "不负责",
+    "不包含",
+    "不提供",
+    "不处理",
+    "不覆盖",
+    "不会",
+    "不能",
+    "排除",
+    "does not",
+    "doesn't",
+    "do not",
+    "don't",
+    "not support",
+    "not for",
+    "exclude",
+    "excluding",
+    "without",
+    "out of scope",
+)
 
 
 def _strip_yaml_value(value: str) -> str:
@@ -243,21 +341,242 @@ def build_inventory(
     return {"roots": roots, "skills": skills, "unique_skill_count": len(skills)}
 
 
-def filter_inventory(inventory: dict, queries: Iterable[str]) -> dict:
-    normalized = [query.casefold().strip() for query in queries if query.strip()]
-    if not normalized:
-        return inventory
-    filtered = dict(inventory)
-    filtered["skills"] = [
-        skill
-        for skill in inventory["skills"]
-        if any(
-            query in f"{skill.get('name', '')} {skill.get('description', '')}".casefold()
-            for query in normalized
+def _normalize_text(value: str) -> str:
+    return unicodedata.normalize("NFKC", value).casefold()
+
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    escaped = re.escape(term)
+    if term and all(character.isascii() for character in term) and any(
+        character.isalnum() for character in term
+    ):
+        suffix = ""
+        if len(term) >= 4 and not term.endswith(("s", "ed", "ing")):
+            suffix = r"(?:s|es|ed|ing)?"
+        return re.compile(rf"(?<![a-z0-9]){escaped}{suffix}(?![a-z0-9])")
+    return re.compile(escaped)
+
+
+def _strip_leading_intent(value: str) -> str:
+    stripped = value
+    changed = True
+    while changed:
+        changed = False
+        for prefix in LEADING_INTENT_TERMS:
+            if stripped.startswith(prefix):
+                stripped = stripped[len(prefix) :]
+                changed = True
+                break
+    return stripped
+
+
+def _alias_spans(query: str) -> list[dict]:
+    candidates: list[dict] = []
+    for canonical, aliases in QUERY_ALIAS_GROUPS.items():
+        for alias in aliases:
+            normalized_alias = _normalize_text(alias)
+            for match in _term_pattern(normalized_alias).finditer(query):
+                candidates.append(
+                    {
+                        "start": match.start(),
+                        "end": match.end(),
+                        "canonical": canonical,
+                        "source": normalized_alias,
+                        "aliases": tuple(_normalize_text(item) for item in aliases),
+                    }
+                )
+
+    selected: list[dict] = []
+    occupied: list[tuple[int, int]] = []
+    for candidate in sorted(
+        candidates,
+        key=lambda item: (-(item["end"] - item["start"]), item["start"], item["canonical"]),
+    ):
+        span = (candidate["start"], candidate["end"])
+        if any(span[0] < other[1] and other[0] < span[1] for other in occupied):
+            continue
+        selected.append(candidate)
+        occupied.append(span)
+    return sorted(selected, key=lambda item: item["start"])
+
+
+def extract_query_concepts(queries: Iterable[str]) -> list[dict]:
+    """Turn natural-language queries into deterministic bilingual search concepts."""
+    concepts: list[dict] = []
+    seen: set[str] = set()
+
+    def add(canonical: str, source: str, aliases: Iterable[str]) -> None:
+        if canonical in seen:
+            return
+        normalized_aliases = tuple(
+            dict.fromkeys(_normalize_text(alias) for alias in aliases if alias.strip())
         )
+        if not normalized_aliases:
+            return
+        seen.add(canonical)
+        concepts.append(
+            {
+                "canonical": canonical,
+                "source": _normalize_text(source),
+                "aliases": normalized_aliases,
+            }
+        )
+
+    for raw_query in queries:
+        normalized_query = _normalize_text(raw_query).strip()
+        if not normalized_query:
+            continue
+        selected_aliases = _alias_spans(normalized_query)
+        for item in selected_aliases:
+            add(item["canonical"], item["source"], item["aliases"])
+
+        covered_aliases = {
+            alias for concept in concepts for alias in concept["aliases"]
+        }
+        for segment in QUERY_SPLIT_RE.split(normalized_query):
+            segment = _strip_leading_intent(segment.strip())
+            if not segment:
+                continue
+            for token in LATIN_TOKEN_RE.findall(segment):
+                if token not in LATIN_STOPWORDS and token not in covered_aliases:
+                    add(f"literal:{token}", token, (token,))
+            for run in CJK_RUN_RE.findall(segment):
+                run = _strip_leading_intent(run)
+                if len(run) < 2:
+                    continue
+                if not any(alias in run for alias in covered_aliases):
+                    add(f"literal:{run}", run, (run,))
+    return concepts
+
+
+def _is_negated(text: str, start: int) -> bool:
+    clause_start = max(
+        text.rfind(separator, 0, start)
+        for separator in ("\n", "。", "；", ";", "！", "!", "？", "?", "，", ",")
+    )
+    prefix = text[max(clause_start + 1, start - 48) : start]
+    return any(cue in prefix for cue in NEGATION_CUES)
+
+
+def _find_term(text: str, term: str) -> tuple[bool, bool]:
+    positive = False
+    negated = False
+    for match in _term_pattern(term).finditer(text):
+        if _is_negated(text, match.start()):
+            negated = True
+        else:
+            positive = True
+    return positive, negated
+
+
+def _match_skill(skill: dict, concepts: list[dict]) -> dict | None:
+    name = _normalize_text(str(skill.get("name", "")))
+    description = _normalize_text(str(skill.get("description", "")))
+    reasons: list[str] = []
+    matched_concepts: list[str] = []
+    alias_matches: list[dict[str, str]] = []
+    negated_terms: set[str] = set()
+    raw_score = 0.0
+
+    for concept in concepts:
+        source = concept["source"]
+        ordered_terms = [source, *[term for term in concept["aliases"] if term != source]]
+        evidence = None
+        for field_name, text, base_score in (
+            ("name", name, 16.0),
+            ("description", description, 10.0),
+        ):
+            for term in ordered_terms:
+                positive, negated = _find_term(text, term)
+                if negated:
+                    negated_terms.add(term)
+                if not positive:
+                    continue
+                direct = term == source
+                evidence = {
+                    "term": term,
+                    "field": field_name,
+                    "direct": direct,
+                    "score": base_score + (4.0 if direct else 0.0),
+                }
+                break
+            if evidence:
+                break
+        if not evidence:
+            continue
+        matched_concepts.append(concept["canonical"])
+        raw_score += evidence["score"]
+        if evidence["term"] == source:
+            reasons.append(f"{source} ({evidence['field']})")
+        else:
+            reasons.append(f"{source} → {evidence['term']} ({evidence['field']})")
+            alias_matches.append(
+                {
+                    "query": source,
+                    "matched": evidence["term"],
+                    "field": evidence["field"],
+                }
+            )
+
+    if not matched_concepts:
+        if negated_terms:
+            return {
+                "excluded": True,
+                "negated_terms": sorted(negated_terms),
+            }
+        return None
+
+    coverage = len(matched_concepts) / len(concepts) if concepts else 0.0
+    evidence_quality = raw_score / (20.0 * len(matched_concepts))
+    return {
+        "score": round(
+            min(100.0, 100.0 * (0.7 * coverage + 0.3 * evidence_quality)),
+            1,
+        ),
+        "coverage": round(coverage, 3),
+        "matched_concepts": matched_concepts,
+        "reasons": reasons,
+        "alias_matches": alias_matches,
+        "ignored_negated_terms": sorted(negated_terms),
+    }
+
+
+def filter_inventory(inventory: dict, queries: Iterable[str]) -> dict:
+    query_list = [query for query in queries if query.strip()]
+    if not query_list:
+        return inventory
+    concepts = extract_query_concepts(query_list)
+    matched_skills: list[dict] = []
+    negated_matches: list[dict] = []
+    for skill in inventory["skills"]:
+        match = _match_skill(skill, concepts)
+        if match is None:
+            continue
+        if match.get("excluded"):
+            negated_matches.append(
+                {"name": skill.get("name", ""), "terms": match["negated_terms"]}
+            )
+            continue
+        matched_skill = dict(skill)
+        matched_skill["match"] = match
+        matched_skills.append(matched_skill)
+    matched_skills.sort(
+        key=lambda skill: (
+            -skill["match"]["score"],
+            -len(skill["match"]["matched_concepts"]),
+            str(skill.get("name", "")).casefold(),
+        )
+    )
+    filtered = dict(inventory)
+    filtered["skills"] = matched_skills
+    filtered["query_concepts"] = [
+        {"concept": concept["canonical"], "source": concept["source"]}
+        for concept in concepts
     ]
-    filtered["matched_skill_count"] = len(filtered["skills"])
-    filtered["queries"] = list(queries)
+    filtered["matched_skill_count"] = len(matched_skills)
+    filtered["queries"] = query_list
+    filtered["negated_match_count"] = len(negated_matches)
+    filtered["negated_matches"] = negated_matches[:50]
     return filtered
 
 
@@ -274,14 +593,38 @@ def render_markdown(inventory: dict) -> str:
         lines.append(f"\nMatched skills: {inventory['matched_skill_count']}")
     if not inventory["skills"]:
         return "\n".join(lines) + "\n"
-    lines.extend(["\n## Skills\n", "| Skill | Host(s) | Scope | Description |", "|---|---|---|---|"])
+    has_match_evidence = any("match" in skill for skill in inventory["skills"])
+    if has_match_evidence:
+        lines.extend(
+            [
+                "\n## Skills\n",
+                "| Skill | Score | Match evidence | Host(s) | Scope | Description |",
+                "|---|---:|---|---|---|---|",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "\n## Skills\n",
+                "| Skill | Host(s) | Scope | Description |",
+                "|---|---|---|---|",
+            ]
+        )
     for skill in inventory["skills"]:
         description = skill["description"].replace("|", "\\|")
         if len(description) > 120:
             description = description[:117] + "..."
-        lines.append(
-            f"| {skill['name']} | {', '.join(skill['hosts'])} | {skill['scope']} | {description} |"
-        )
+        if has_match_evidence:
+            reasons = "; ".join(skill["match"]["reasons"][:4]).replace("|", "\\|")
+            lines.append(
+                f"| {skill['name']} | {skill['match']['score']:.1f} | {reasons} | "
+                f"{', '.join(skill['hosts'])} | {skill['scope']} | {description} |"
+            )
+        else:
+            lines.append(
+                f"| {skill['name']} | {', '.join(skill['hosts'])} | "
+                f"{skill['scope']} | {description} |"
+            )
     return "\n".join(lines) + "\n"
 
 

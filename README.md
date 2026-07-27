@@ -12,7 +12,9 @@ Skill Matcher finds, verifies, compares, and installs Agent Skills across multip
 ## Why Skill Matcher
 
 - Finds local skills before recommending another installation.
+- Decomposes compound local queries, expands a curated bilingual vocabulary, ranks matches, and explains why each result matched.
 - Searches GitHub repository metadata and code independently.
+- Keeps GitHub API output compact by default while preserving coverage and provenance fields; raw nested items require explicit opt-in.
 - Includes low-star, new, personal, hidden-directory, and non-standard candidates in deep mode.
 - Distinguishes an instruction-only `SKILL.md` from a working CLI, API, MCP, or automation.
 - Checks compatibility, dependencies, permissions, licensing, maintenance, and implementation evidence.
@@ -146,7 +148,7 @@ The CI matrix runs on Linux, macOS, and Windows with supported Python versions. 
 
 ## Project status
 
-The repository is in public preview (`0.2.0`). Search coverage can be completed according to a declared mode, but no tool can prove that it has mathematically exhausted GitHub or the internet. Cross-host evaluation results are not claimed until a real host run is captured and scored.
+The repository is in public preview (`0.3.0`). Search coverage can be completed according to a declared mode, but no tool can prove that it has mathematically exhausted GitHub or the internet. Cross-host evaluation results are not claimed until a real host run is captured and scored.
 
 ## License
 
