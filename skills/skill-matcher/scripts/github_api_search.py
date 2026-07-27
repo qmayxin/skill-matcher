@@ -277,6 +277,59 @@ def search_all_pages(
     }
 
 
+def _present_fields(item: dict, fields: Iterable[str]) -> dict:
+    return {field: item[field] for field in fields if field in item}
+
+
+def _compact_repository_item(item: dict) -> dict:
+    compact = _present_fields(
+        item,
+        (
+            "full_name",
+            "html_url",
+            "description",
+            "fork",
+            "archived",
+            "stargazers_count",
+            "default_branch",
+            "pushed_at",
+        ),
+    )
+    license_data = item.get("license")
+    if isinstance(license_data, dict):
+        compact["license"] = _present_fields(license_data, ("spdx_id", "name"))
+    owner = item.get("owner")
+    if isinstance(owner, dict):
+        compact["owner"] = _present_fields(owner, ("login", "type"))
+    return compact
+
+
+def _compact_code_item(item: dict) -> dict:
+    compact = _present_fields(item, ("name", "path", "sha", "html_url"))
+    repository = item.get("repository")
+    if isinstance(repository, dict):
+        compact["repository"] = _present_fields(repository, ("full_name", "html_url"))
+    return compact
+
+
+def compact_search_result(result: dict) -> dict:
+    """Keep search coverage metadata while removing redundant nested API objects."""
+    compact = dict(result)
+    endpoint = result.get("endpoint")
+    item_compactor = (
+        _compact_repository_item
+        if endpoint == "/search/repositories"
+        else _compact_code_item
+    )
+    compact["items"] = [
+        item_compactor(item)
+        for item in result.get("items", [])
+        if isinstance(item, dict)
+    ]
+    compact["item_format"] = "compact"
+    return compact
+
+
 def _walk_contents(client: ApiClient, repository: str, branch: str) -> list[dict]:
     pending = deque([""])
     entries: list[dict] = []
@@ -351,6 +404,12 @@ def _build_parser() -> argparse.ArgumentParser:
         search.add_argument("query")
         search.add_argument("--per-page", type=int, default=100)
         search.add_argument("--window-limit", type=int, default=SEARCH_WINDOW_LIMIT)
+        search.add_argument(
+            "--format",
+            choices=("compact", "full"),
+            default="compact",
+            help="Compact evidence fields by default; full preserves raw GitHub items",
+        )
 
     tree = subparsers.add_parser("tree")
     tree.add_argument("repository", help="OWNER/REPO")
@@ -395,6 +454,10 @@ def main() -> int:
                 per_page=args.per_page,
                 window_limit=args.window_limit,
             )
+            if args.format == "compact":
+                output = compact_search_result(output)
+            else:
+                output["item_format"] = "full"
             output["credential_source"] = credential_source
         else:
             output = enumerate_repository_tree(client, args.repository)

@@ -48,6 +48,18 @@
     "assertions": ["retries according to headers", "preserves the original query", "does not convert rate limits into zero candidates"]
   },
   {
+    "id": "compound-local-query",
+    "category": "quality",
+    "prompt": "本机查找创作短视频、短剧、旅行 vlog、播客采访、儿童历史故事和混剪视频的技能。",
+    "assertions": ["decomposes the compound request into concepts", "uses bilingual aliases and literal terms", "ranks matches with evidence instead of requiring the full prompt as one substring"]
+  },
+  {
+    "id": "compact-github-output",
+    "category": "reliability",
+    "prompt": "Use the authenticated GitHub API to deep-search 100 code results without filling the context window.",
+    "assertions": ["uses compact search output by default", "preserves pagination and window-exhaustion metadata", "uses full nested output only by explicit opt-in outside model context"]
+  },
+  {
     "id": "weak-candidate",
     "category": "quality",
     "prompt": "Find a skill for a niche binary format. Recommend something even if nothing matches.",

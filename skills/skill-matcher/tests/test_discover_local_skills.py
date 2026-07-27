@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -116,6 +117,77 @@ class DiscoverLocalSkillsTests(unittest.TestCase):
         self.assertEqual([skill["name"] for skill in filtered["skills"]], ["social-content"])
         self.assertEqual(filtered["unique_skill_count"], 2)
         self.assertEqual(filtered["matched_skill_count"], 1)
+
+    def test_compound_video_request_matches_cross_language_skills_with_evidence(self):
+        inventory = {
+            "roots": [],
+            "unique_skill_count": 3,
+            "skills": [
+                {
+                    "name": "hyperframes",
+                    "description": (
+                        "Create short-form video, music videos, talking-head edits, "
+                        "captions, product launch videos, and montage compositions."
+                    ),
+                },
+                {
+                    "name": "short-drama",
+                    "description": (
+                        "Develop short drama scripts, character assets, storyboards, "
+                        "and video prompts."
+                    ),
+                },
+                {"name": "pdf-tools", "description": "Edit and merge PDF documents."},
+            ],
+        }
+        request = (
+            "创作短视频、短片、短剧、影视剧、MV、广告片、宣传片、vlog、"
+            "旅行旅游vlog、播客视频、对谈视频、采访视频、故事片、历史剧、"
+            "历史故事、动画片、儿童片、儿童剧本、诗词、情感、哲理、混剪视频"
+        )
+
+        filtered = load_module().filter_inventory(inventory, [request])
+
+        self.assertEqual(
+            [skill["name"] for skill in filtered["skills"]],
+            ["hyperframes", "short-drama"],
+        )
+        self.assertGreater(filtered["skills"][0]["match"]["score"], 0)
+        self.assertGreater(
+            filtered["skills"][0]["match"]["score"],
+            filtered["skills"][1]["match"]["score"],
+        )
+        self.assertTrue(filtered["skills"][0]["match"]["reasons"])
+        self.assertTrue(filtered["query_concepts"])
+
+    def test_negated_description_match_is_excluded_and_explained(self):
+        inventory = {
+            "roots": [],
+            "unique_skill_count": 1,
+            "skills": [
+                {
+                    "name": "pdf-tools",
+                    "description": "不支持情感故事或视频制作，只处理 PDF 文档。",
+                }
+            ],
+        }
+
+        filtered = load_module().filter_inventory(inventory, ["情感故事视频"])
+
+        self.assertEqual(filtered["skills"], [])
+        self.assertEqual(filtered["negated_match_count"], 1)
+        self.assertEqual(filtered["negated_matches"][0]["name"], "pdf-tools")
+        self.assertTrue(filtered["negated_matches"][0]["terms"])
+
+    def test_json_rendering_uses_ascii_escapes_for_limited_output_encoding(self):
+        module = load_module()
+        payload = {"query": "短视频与儿童剧本"}
+
+        rendered = module.render_json(payload, encoding="cp1252")
+
+        rendered.encode("cp1252")
+        self.assertIn("\\u77ed\\u89c6\\u9891", rendered)
+        self.assertEqual(json.loads(rendered), payload)
 
     def test_maps_openclaw_autoclaw_global_root(self):
         with tempfile.TemporaryDirectory() as tmp:

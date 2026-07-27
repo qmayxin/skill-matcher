@@ -1,10 +1,14 @@
 import importlib.util
+import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "github_api_search.py"
@@ -166,6 +170,106 @@ class GitHubApiSearchTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in result["items"]], [1, 2, 3])
         self.assertEqual(result["pages"], 2)
         self.assertTrue(result["window_exhausted"])
+
+    def test_compact_code_search_output_drops_large_nested_repository_payload(self):
+        module = load_module()
+        result = {
+            "query": "video filename:SKILL.md",
+            "endpoint": "/search/code",
+            "total_count": 1,
+            "incomplete_results": False,
+            "pages": 1,
+            "unique_items": 1,
+            "window_exhausted": False,
+            "items": [
+                {
+                    "name": "SKILL.md",
+                    "path": ".agents/skills/video/SKILL.md",
+                    "sha": "abc123",
+                    "html_url": "https://github.com/acme/video/blob/main/SKILL.md",
+                    "score": 1.0,
+                    "repository": {
+                        "id": 99,
+                        "full_name": "acme/video",
+                        "html_url": "https://github.com/acme/video",
+                        "owner": {
+                            "login": "acme",
+                            "avatar_url": "https://avatars.example/acme",
+                        },
+                        "permissions": {"admin": False, "push": False, "pull": True},
+                    },
+                }
+            ],
+        }
+
+        compact = module.compact_search_result(result)
+
+        self.assertEqual(compact["item_format"], "compact")
+        self.assertEqual(
+            compact["items"],
+            [
+                {
+                    "name": "SKILL.md",
+                    "path": ".agents/skills/video/SKILL.md",
+                    "sha": "abc123",
+                    "html_url": "https://github.com/acme/video/blob/main/SKILL.md",
+                    "repository": {
+                        "full_name": "acme/video",
+                        "html_url": "https://github.com/acme/video",
+                    },
+                }
+            ],
+        )
+
+    def test_search_cli_defaults_to_compact_with_explicit_full_opt_in(self):
+        module = load_module()
+
+        compact = module._build_parser().parse_args(["repo-search", "video skill"])
+        full = module._build_parser().parse_args(
+            ["repo-search", "video skill", "--format", "full"]
+        )
+
+        self.assertEqual(compact.format, "compact")
+        self.assertEqual(full.format, "full")
+
+    def test_main_search_emits_compact_items_by_default(self):
+        module = load_module()
+        response = module.ApiResponse(
+            200,
+            {},
+            {
+                "total_count": 1,
+                "incomplete_results": False,
+                "items": [
+                    {
+                        "full_name": "acme/video",
+                        "html_url": "https://github.com/acme/video",
+                        "description": "Video skill",
+                        "owner": {
+                            "login": "acme",
+                            "type": "Organization",
+                            "avatar_url": "https://avatars.example/acme",
+                        },
+                    }
+                ],
+            },
+        )
+        transport = FakeTransport([response])
+        module.GhTransport = lambda _token: transport
+        stdout = io.StringIO()
+
+        with patch.object(
+            sys,
+            "argv",
+            ["github_api_search.py", "repo-search", "video skill"],
+        ), patch.dict(os.environ, {}, clear=True), redirect_stdout(stdout):
+            exit_code = module.main()
+
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(payload["item_format"], "compact")
+        self.assertNotIn("avatar_url", payload["items"][0]["owner"])
+        self.assertEqual(payload["credential_source"], "gh-keyring")
 
     def test_truncated_tree_falls_back_to_recursive_contents_walk(self):
         module = load_module()

@@ -50,6 +50,8 @@ class SkillContractTests(unittest.TestCase):
         self.assertNotIn('python3 scripts/discover_local_skills.py', skill)
         self.assertNotIn('python3 scripts/discover_local_skills.py', paths)
         self.assertIn('<skill-matcher-root>/scripts/discover_local_skills.py', skill)
+        self.assertIn("拆分复合请求", skill)
+        self.assertIn("命中理由", skill)
 
     def test_source_ledger_marks_github_as_global_mandatory(self):
         sources = read("references/skill-sources.md")
@@ -101,6 +103,8 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("不得把限流", reference)
         self.assertIn("scripts/github_api_search.py", reference)
         self.assertIn("--token-file", reference)
+        self.assertIn("--format full", reference)
+        self.assertIn("默认 `compact`", reference)
         self.assertNotIn("默认以纯文本解析 `~/.config/github`", reference)
 
     def test_local_markdown_links_resolve(self):
