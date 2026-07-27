@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import unicodedata
 from collections import defaultdict
 from pathlib import Path
@@ -628,6 +629,29 @@ def render_markdown(inventory: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _supports_encoding(value: str, encoding: str | None) -> bool:
+    if not encoding:
+        return True
+    try:
+        value.encode(encoding)
+        return True
+    except (LookupError, UnicodeEncodeError):
+        return False
+
+
+def render_json(payload: dict, encoding: str | None = None) -> str:
+    rendered = json.dumps(payload, ensure_ascii=False, indent=2)
+    if _supports_encoding(rendered, encoding):
+        return rendered
+    return json.dumps(payload, ensure_ascii=True, indent=2)
+
+
+def render_for_stream(value: str, encoding: str | None) -> str:
+    if _supports_encoding(value, encoding) or not encoding:
+        return value
+    return value.encode(encoding, errors="backslashreplace").decode(encoding)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, default=Path.home())
@@ -652,10 +676,11 @@ def main() -> int:
     if args.roots_only:
         inventory = dict(inventory)
         inventory["skills"] = []
+    output_encoding = getattr(sys.stdout, "encoding", None)
     if args.format == "json":
-        print(json.dumps(inventory, ensure_ascii=False, indent=2))
+        sys.stdout.write(render_json(inventory, output_encoding) + "\n")
     else:
-        print(render_markdown(inventory), end="")
+        sys.stdout.write(render_for_stream(render_markdown(inventory), output_encoding))
     return 0
 
 

@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -177,6 +178,16 @@ class DiscoverLocalSkillsTests(unittest.TestCase):
         self.assertEqual(filtered["negated_match_count"], 1)
         self.assertEqual(filtered["negated_matches"][0]["name"], "pdf-tools")
         self.assertTrue(filtered["negated_matches"][0]["terms"])
+
+    def test_json_rendering_uses_ascii_escapes_for_limited_output_encoding(self):
+        module = load_module()
+        payload = {"query": "短视频与儿童剧本"}
+
+        rendered = module.render_json(payload, encoding="cp1252")
+
+        rendered.encode("cp1252")
+        self.assertIn("\\u77ed\\u89c6\\u9891", rendered)
+        self.assertEqual(json.loads(rendered), payload)
 
     def test_maps_openclaw_autoclaw_global_root(self):
         with tempfile.TemporaryDirectory() as tmp:
