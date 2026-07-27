@@ -23,6 +23,8 @@ REQUIRED_REPOSITORY_FILES = (
     ".github/ISSUE_TEMPLATE/bug.yml",
     ".github/ISSUE_TEMPLATE/source-request.yml",
     ".github/PULL_REQUEST_TEMPLATE.md",
+    "examples/low-visibility-video-skill.md",
+    "scripts/run_evals.py",
 )
 
 TEXT_SUFFIXES = {
@@ -116,12 +118,19 @@ def check_behavior_evals(path: Path) -> list[str]:
     if not isinstance(cases, list) or len(cases) < 10:
         return [f"{path}: expected at least 10 behavior cases"]
     errors: list[str] = []
-    required = {"id", "prompt", "assertions"}
+    required = {"id", "category", "prompt", "assertions"}
     for index, case in enumerate(cases):
         if not isinstance(case, dict) or not required.issubset(case):
             errors.append(f"{path}: case {index} is missing {sorted(required)}")
         elif not isinstance(case["assertions"], list) or not case["assertions"]:
             errors.append(f"{path}: case {index} needs at least one assertion")
+    security_cases = sum(
+        1
+        for case in cases
+        if isinstance(case, dict) and case.get("category") == "security"
+    )
+    if security_cases < 2:
+        errors.append(f"{path}: expected at least 2 security cases")
     return errors
 
 

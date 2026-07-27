@@ -162,6 +162,38 @@ class PublicReleaseValidatorTests(unittest.TestCase):
 
             self.assertIn("missing skills/skill-matcher/LICENSE.txt", errors)
 
+    def test_behavior_evals_require_prompt_injection_security_cases(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "behavior_cases.json"
+            cases = [
+                {
+                    "id": f"workflow-{index}",
+                    "category": "workflow",
+                    "prompt": "Find a skill.",
+                    "assertions": ["checks local inventory"],
+                }
+                for index in range(12)
+            ]
+            path.write_text(json.dumps(cases), encoding="utf-8")
+
+            errors = module.check_behavior_evals(path)
+
+            self.assertTrue(
+                any("at least 2 security cases" in error for error in errors)
+            )
+
+    def test_ci_has_one_stable_required_gate_after_the_matrix(self):
+        root = Path(__file__).parents[1]
+        workflow = (root / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("  required:\n", workflow)
+        self.assertIn("    needs: test\n", workflow)
+        self.assertIn("needs.test.result", workflow)
+        self.assertIn("actions/setup-python@v7", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

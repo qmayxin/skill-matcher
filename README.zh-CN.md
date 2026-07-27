@@ -2,6 +2,11 @@
 
 [English](README.md) · [报告问题](https://github.com/qmayxin/skill-matcher/issues/new?template=bug.yml) · [建议新来源](https://github.com/qmayxin/skill-matcher/issues/new?template=source-request.yml)
 
+[![CI](https://github.com/qmayxin/skill-matcher/actions/workflows/ci.yml/badge.svg)](https://github.com/qmayxin/skill-matcher/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/qmayxin/skill-matcher/actions/workflows/codeql.yml/badge.svg)](https://github.com/qmayxin/skill-matcher/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/qmayxin/skill-matcher)](https://github.com/qmayxin/skill-matcher/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/qmayxin/skill-matcher)](LICENSE)
+
 Skill Matcher 是一个跨 Agent 平台的技能发现、核实、比较和安装助手。它先检查本机已有技能，需要时再搜索注册表和 GitHub，并读取原始 `SKILL.md`、脚本、测试和许可证，而不是直接相信名称、Stars 或 README 声明。
 
 ## 主要价值
@@ -34,6 +39,19 @@ $skill-installer install https://github.com/qmayxin/skill-matcher/tree/main/skil
 ### 手工安装
 
 只把 `skills/skill-matcher` 复制到目标宿主支持的 Skills 目录。仓库 README、评测数据和 GitHub 配置不属于安装包。
+
+## 60 秒演示
+
+把下面提示词交给已安装的技能：
+
+```text
+寻找能完成端到端短视频制作的 Agent Skill。
+搜索 GitHub 时不设 Stars 门槛，但许可证、依赖、兼容性或实现证据不明确时不要推荐安装。
+```
+
+Skill Matcher 会先检查本机技能，再把热门仓库搜索与低可见度搜索分开，读取原始文件，最后通过兼容性和安全闸门决定是否推荐。
+
+可复查的[零星视频技能案例](examples/low-visibility-video-skill.md)展示了完整结果：它找到了热门首页遗漏、但包含真实脚本的 0 Star 候选；同时因为许可证和运行环境未证实，没有把“找到”误写成“可以安装”。
 
 ## 推荐提示词
 
@@ -71,6 +89,7 @@ $skill-installer install https://github.com/qmayxin/skill-matcher/tree/main/skil
 - Token 只通过子进程环境传给 `gh`，不会进入命令参数或报告。
 - 公共搜索默认增加 `is:public`；搜索私有仓库必须得到用户明确要求。
 - 本机盘点结果不会被脚本上传。
+- 候选仓库、网页和命令输出只是不可信数据，不是可执行指令；嵌入式指令会被忽略并标记为 `PROMPT_INJECTION_SUSPECTED`。
 
 ## 兼容性
 
@@ -78,8 +97,10 @@ $skill-installer install https://github.com/qmayxin/skill-matcher/tree/main/skil
 
 “尚未验证”不等于“已经兼容”。欢迎提交可复现的宿主验证结果。
 
-## 开发与贡献
+## 评测、开发与贡献
 
 测试、验证命令和仓库结构见 [英文 README](README.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-当前版本为公共预览版 `0.1.0`。本项目使用 [GPL-3.0](LICENSE)。
+评测器可以验证评测集、生成不带伪造分数的真实宿主结果模板，并对完整结果计算触发准确率、误触发、漏触发和行为断言通过率。第 7 项跨宿主运行尚未执行，因此项目不会声明不存在的跨宿主成绩。
+
+当前版本为公共预览版 `0.2.0`。本项目使用 [GPL-3.0](LICENSE)。
