@@ -1,0 +1,52 @@
+schema_version: 1
+kind: component-skill
+
+identity:
+  skill_id: skill-matcher
+  install_name: skill-matcher
+  release: 0.3.1
+
+source:
+  repository: https://github.com/qmayxin/skill-matcher.git
+  branch: main
+  path: skills/skill-matcher
+
+compatibility:
+  operating_systems:
+    - macos
+  hosts:
+    - codex
+    - claude-code
+    - cursor
+    - opencode
+    - openclaw
+    - github-copilot
+    - workbuddy
+
+dependencies:
+  runtimes:
+    - name: python
+      version: ">=3.10"
+  commands:
+    - name: gh
+      required_for:
+        - github-search
+  environment:
+    - name: GH_TOKEN
+      optional: true
+      secret: true
+    - name: GITHUB_TOKEN
+      optional: true
+      secret: true
+
+validation:
+  commands:
+    - python3 -m unittest discover -s skills/skill-matcher/tests -v
+    - python3 -m unittest discover -s tests -v
+    - python3 scripts/validate_public_release.py
+
+sync_policy:
+  dirty_worktree: stop
+  force_push: deny
+  delete: deny
+  merge_without_text_conflict: allow
