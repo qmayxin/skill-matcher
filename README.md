@@ -148,7 +148,7 @@ The CI matrix runs on Linux, macOS, and Windows with supported Python versions. 
 
 ## Project status
 
-The repository is in public preview (`0.3.0`). Search coverage can be completed according to a declared mode, but no tool can prove that it has mathematically exhausted GitHub or the internet. Cross-host evaluation results are not claimed until a real host run is captured and scored.
+The repository is in public preview (`0.3.1`). Search coverage can be completed according to a declared mode, but no tool can prove that it has mathematically exhausted GitHub or the internet. Cross-host evaluation results are not claimed until a real host run is captured and scored.
 
 ## License
 
